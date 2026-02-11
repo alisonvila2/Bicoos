@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Race for Kisses 💖</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #ffb6d5;
+    touch-action: manipulation;
+  }
+
+  #game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .character {
+    position: absolute;
+    width: min(120px, 25vw); /* Responsivo: máximo 120px, mínimo 25% del ancho */
+    max-width: 120px;
+    height: auto;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  #hint {
+    position: absolute;
+    top: 15px;
+    width: 100%;
+    text-align: center;
+    font-family: system-ui, sans-serif;
+    font-size: clamp(16px, 5vw, 20px);
+    font-weight: bold;
+    color: #b3003c;
+    padding: 0 10px;
+    box-sizing: border-box;
+    z-index: 10;
+  }
+
+  #heart {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    font-size: clamp(80px, 20vw, 120px);
+    transition: transform 0.4s ease;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  #win {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 182, 213, 0.95);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    font-family: system-ui, sans-serif;
+    font-size: clamp(28px, 8vw, 36px);
+    font-weight: bold;
+    color: #b3003c;
+    text-align: center;
+    z-index: 30;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+
+  #win button {
+    margin-top: 20px;
+    font-size: clamp(16px, 5vw, 18px);
+    padding: 12px 24px;
+    border: none;
+    border-radius: 30px;
+    background: #ff4d6d;
+    color: white;
+    font-weight: bold;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="hint">💕 Toca la pantalla para que se acerquen 💕</div>
+
+  <img id="chico" class="character" src="chico.png" alt="chico">
+  <img id="chica" class="character" src="chica.png" alt="chica">
+
+  <div id="heart">❤️</div>
+
+  <div id="win">
+    <div>💋 ¡BESO! 💋</div>
+    <div>🎉 Has ganado 🎉</div>
+    <button onclick="resetGame()">Jugar otra vez</button>
+  </div>
+
+  <audio id="kissSound" src="beso.mp3" preload="auto"></audio>
+</div>
+
+<script>
+  const chico = document.getElementById("chico");
+  const chica = document.getElementById("chica");
+  const winScreen = document.getElementById("win");
+  const heart = document.getElementById("heart");
+  const kissSound = document.getElementById("kissSound");
+
+  // Tamaño variable según la pantalla
+  let characterSize;
+  let stopDistance;
+  
+  let posChico, posChica;
+  let finished = false;
+
+  function calculateSize() {
+    // Tamaño responsive: 25% del ancho pero máximo 120px
+    return Math.min(120, window.innerWidth * 0.25);
+  }
+
+  function resetGame() {
+    characterSize = calculateSize();
+    stopDistance = characterSize * 0.9; // Distancia para el beso
+    
+    // Altura: a la mitad de la pantalla, ligeramente hacia abajo para mejor visibilidad
+    const verticalPos = window.innerHeight / 2 - characterSize / 2;
+    
+    // Posiciones iniciales: izquierda y derecha, misma altura
+    posChico = { 
+      x: Math.max(10, window.innerWidth * 0.05), // 5% desde la izquierda
+      y: verticalPos 
+    };
+    
+    posChica = { 
+      x: Math.min(window.innerWidth - characterSize - 10, window.innerWidth * 0.95 - characterSize), // 95% desde la izquierda
+      y: verticalPos 
+    };
+    
+    finished = false;
+
+    winScreen.style.display = "none";
+    heart.style.transform = "translate(-50%, -50%) scale(0)";
+
+    // Aplicar el tamaño responsive a las imágenes
+    chico.style.width = characterSize + "px";
+    chica.style.width = characterSize + "px";
+    
+    updatePositions();
+  }
+
+  function updatePositions() {
+    chico.style.left = posChico.x + "px";
+    chico.style.top = posChico.y + "px";
+    chica.style.left = posChica.x + "px";
+    chica.style.top = posChica.y + "px";
+  }
+
+  function distance() {
+    const dx = (posChico.x + characterSize/2) - (posChica.x + characterSize/2);
+    const dy = (posChico.y + characterSize/2) - (posChica.y + characterSize/2);
+    return Math.sqrt(dx*dx + dy*dy);
+  }
+
+  function handleTap(e) {
+    // Prevenir comportamiento por defecto en móviles
+    if (e) {
+      e.preventDefault();
+    }
+    
+    if (finished) return;
+
+    // Punto central donde se encontrarán
+    const targetX = window.innerWidth / 2 - characterSize / 2;
+    const targetY = window.innerHeight / 2 - characterSize / 2;
+
+    // Mover gradualmente hacia el centro
+    posChico.x += (targetX - posChico.x) / 6; // Movimiento más rápido para mejor experiencia
+    posChico.y += (targetY - posChico.y) / 6;
+
+    posChica.x += (targetX - posChica.x) / 6;
+    posChica.y += (targetY - posChica.y) / 6;
+
+    updatePositions();
+
+    // Comprobar si están lo suficientemente cerca
+    if (distance() <= stopDistance) {
+      finished = true;
+
+      // Mostrar corazón grande
+      heart.style.transform = "translate(-50%, -50%) scale(1)";
+
+      // Sonido de beso
+      try {
+        kissSound.currentTime = 0;
+        kissSound.play();
+      } catch (e) {
+        console.log("Error al reproducir sonido:", e);
+      }
+
+      // Mostrar pantalla de victoria
+      setTimeout(() => {
+        winScreen.style.display = "flex";
+      }, 500);
+    }
+  }
+
+  // Recalcular posiciones al girar la pantalla
+  window.addEventListener('resize', function() {
+    if (!finished) {
+      resetGame();
+    }
+  });
+
+  // Event listeners con prevención de scroll en móviles
+  document.body.addEventListener("click", handleTap);
+  document.body.addEventListener("touchstart", handleTap, { passive: false });
+  document.body.addEventListener("touchmove", function(e) {
+    e.preventDefault(); // Evita scroll mientras se juega
+  }, { passive: false });
+
+  // Iniciar el juego
+  resetGame();
+</script>
+
+</body>
+</html>
